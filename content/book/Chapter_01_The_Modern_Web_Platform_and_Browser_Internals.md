@@ -118,7 +118,7 @@ CSS can add another discovery step:
 }
 ```
 
-Here the browser must discover and process the stylesheet before it can identify the background resource through that rule. Whether a discovered resource is requested also depends on its use: declaring a font face, for example, does not necessarily download a font that no text needs. A preload or another reference can reveal the same URL earlier.
+Here the browser must discover and process the stylesheet before it can identify the background resource through that rule. The image is requested only when an element matches `.hero`. Whether a discovered resource is requested also depends on its use: declaring a font face, for example, does not necessarily download a font that no text needs. A preload or another reference can reveal the same URL earlier.
 
 ```mermaid
 flowchart LR
@@ -197,7 +197,7 @@ The following comparison applies to scripts declared in the initial HTML, with e
 | Declaration | Fetching while parsing continues | Execution |
 | --- | --- | --- |
 | `<script src="app.js">` | Main parser waits when it reaches the script | At that parser position once ready |
-| `<script defer src="app.js">` | Yes | After parsing, in document order among deferred classic scripts |
+| `<script defer src="app.js">` | Yes | After parsing, in document order together with non-async module scripts |
 | `<script async src="app.js">` | Yes | When ready to execute; async scripts do not preserve document order |
 | `<script type="module" src="app.js">` | Yes, including dependencies | Deferred by default; imports establish dependencies |
 
@@ -267,6 +267,7 @@ Some transform and opacity updates can reuse existing painted content and avoid 
 Compare these changes to an element:
 
 ```js
+const list = document.querySelector("#products");
 list.style.width = "320px";
 list.style.transform = "translateX(20px)";
 ```
@@ -276,6 +277,8 @@ They are not equivalent visual operations. A width change can alter text wrappin
 ### Reading geometry can bring layout forward {#layout-can-happen-again}
 
 Browsers often defer rendering work so several mutations can be processed together. A synchronous geometry read can force the browser to update style and layout earlier if the requested result depends on invalidated information.
+
+These examples assume `#products` already contains a few hundred `<li>` elements (see Practical 01, Stage 4).
 
 This example deliberately alternates a layout-affecting write and a geometry read for each row:
 
@@ -396,6 +399,8 @@ button.addEventListener("click", () => {
 });
 ```
 
+The handler is a simplified stand-in for loading and rendering products.
+
 The intermediate DOM value exists during the handler, but the browser may never present it as a visible frame before it is replaced. The loop also delays other main-thread work. Some compositor activity can continue independently; the observation is not that every browser subsystem must stop.
 
 Moving the same heavy calculation into a Promise callback would not turn it into background work. Neither does writing `async` before a function automatically move its synchronous body to a worker. Later chapters will discuss breaking up work and using workers when justified.
@@ -421,7 +426,7 @@ Frameworks such as React and Vue change how updates are expressed and coordinate
 
 ## Test the model with DevTools {#6-seeing-the-browser-work-with-devtools}
 
-Use a local HTTP server for the running example so script and module loading behave like a served page. A plain HTML/CSS/JavaScript folder is sufficient; a framework or build tool would add dependencies that are not needed for this investigation.
+Use a local HTTP server for the running example so script and module loading behave like a served page. For example, run `python -m http.server 8000` in the project folder (see Practical 01). For example, run `python -m http.server 8000` in the project folder (see Practical 01). A plain HTML/CSS/JavaScript folder is sufficient; a framework or build tool would add dependencies that are not needed for this investigation.
 
 Different browsers expose different labels and tracks. The table describes the evidence to seek rather than a mandatory panel layout.
 
@@ -450,7 +455,7 @@ These observations need not match a textbook's drawing pixel for pixel. A valuab
 
 ## Connect loading, rendering, and interaction {#7-putting-the-browser-mental-model-together}
 
-Return to the page at the start of the chapter. The stylesheet and scripts are discovered from HTML, and speculative scanning may reveal later resources while the parser waits. The classic script can depend on an earlier stylesheet. The deferred application script can download early but waits for parsing before its normal execution. DOM and styling information then participate in rendering as scheduling permits; there is no universal rule that the first paint must precede or follow every deferred script.
+Return to the page at the start of the chapter. The stylesheet and scripts are discovered from HTML, and speculative scanning may reveal later resources while the parser waits. The classic script can depend on an earlier stylesheet. The deferred application script can download early but waits for parsing, and for earlier script-blocking stylesheets, before its normal execution. DOM and styling information then participate in rendering as scheduling permits; there is no universal rule that the first paint must precede or follow every deferred script.
 
 After a click, a handler can change the DOM immediately while presentation happens later. The same page can therefore have finished its network requests and still respond poorly because computation or rendering work is expensive.
 
